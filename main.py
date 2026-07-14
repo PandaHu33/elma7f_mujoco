@@ -12,7 +12,7 @@ import numpy as np
 class MujocoSim:
     def __init__(self, xml_path):
         # 加载模型和数据
-        self.m = mujoco.MjModel.from_xml_path(xml_path)
+        self.m = mujoco.MjModel.from_xml_path(str(xml_path))
         self.d = mujoco.MjData(self.m)
 
         # 渲染配置

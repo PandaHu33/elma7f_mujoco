@@ -146,6 +146,12 @@ python find_pregrasp_pose.py --step 0.005 --q 0 0.6283 0.9425 0 -1.0996 0
 
 ## 5. 环境与运行
 
+### Windows 双击启动
+
+依赖已安装时，直接双击项目根目录下的 `run_visual_servo.bat` 即可启动基础双目视觉伺服，不需要在 PowerShell 中激活虚拟环境。若 `.venv` 不存在，脚本会自动创建虚拟环境并安装 `install/requirements.txt`。
+
+退出时先点击 `High & Low Camera Servo` 相机窗口，然后按 `q`。
+
 建议在 Windows PowerShell 中创建独立虚拟环境：
 
 ```powershell

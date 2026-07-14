@@ -380,7 +380,7 @@ class MujocoSim:
     INITIAL_Q = INITIAL_POSES[INITIAL_POSE_NAME]
 
     def __init__(self, xml_path):
-        self.m = mujoco.MjModel.from_xml_path(xml_path)
+        self.m = mujoco.MjModel.from_xml_path(str(xml_path))
         self.d = mujoco.MjData(self.m)
 
         self.cam_width, self.cam_height = 1280, 720
