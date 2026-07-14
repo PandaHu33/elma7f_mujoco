@@ -1,9 +1,6 @@
-# Core dependencies for the self-contained MuJoCo and ArUco examples.
-# External tracker/LoFTR modules used by visual_servo_Jacobian.py and
-# visual_servo_track.py must be installed from their own workspace.
+# Minimal dependencies for the self-contained click-to-target simulation.
 numpy>=1.24,<2
 mujoco>=3.2
-glfw
-scipy
-matplotlib
-opencv-contrib-python>=4.5
+glfw>=2.6
+matplotlib>=3.7
+opencv-python>=4.8

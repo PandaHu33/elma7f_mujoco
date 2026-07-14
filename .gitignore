@@ -9,8 +9,5 @@ venv/
 .vscode/
 MUJOCO_LOG.TXT
 
-# Generated experiment output
-results/*.png
-
-# Large unused backup asset (not referenced by scene.xml)
-christmas_tree/
+# Local archive for experimental scripts, external-tracker code, and old results
+ignore/

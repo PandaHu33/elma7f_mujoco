@@ -1,2 +1,0 @@
-timestamp,planner,initial_pose_name,planning_success,planning_time_s,obstacle_free,obstacles,pregrasp_target_xyz,pregrasp_q,final_ee_xyz,final_ee_error_m
-2026-05-26 21:08:19,mujoco_ik_quintic_placeholder_for_moveit,front,True,0.003001,True,"table,target_object,forbidden_cylinder_above_target",[       0.65        -0.3       0.102],[   -0.30192   -0.089371     0.88795    -0.37043    -0.54761  9.3206e-17],[    0.64918        -0.3     0.10115],0.001181
