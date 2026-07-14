@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE and local runtime files
+.idea/
+.vscode/
+MUJOCO_LOG.TXT
+
+# Generated experiment output
+results/*.png
+
+# Large unused backup asset (not referenced by scene.xml)
+christmas_tree/

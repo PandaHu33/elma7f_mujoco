@@ -1,0 +1,136 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<mujoco model="ELMA7F_MDH">
+  <compiler angle="radian" meshdir="." autolimits="true"/>
+  
+  <asset>
+    <mesh name="base_link" content_type="model/stl" file="meshes_modified/base_link.STL"/>
+    <mesh name="link1" content_type="model/stl" file="meshes_modified/link1.STL"/>
+    <mesh name="link2" content_type="model/stl" file="meshes_modified/link2.STL"/>
+    <mesh name="link3" content_type="model/stl" file="meshes_modified/link3.STL"/>
+    <mesh name="link4" content_type="model/stl" file="meshes_modified/link4.STL"/>
+    <mesh name="link5" content_type="model/stl" file="meshes_modified/link5.STL"/>
+    <mesh name="link6" content_type="model/stl" file="meshes_modified/link6.STL"/>
+
+    <texture type="2d" name="tea_set_texture" file="TEA_SET/texture.png"/>
+    <material name="tea_set_material" texture="tea_set_texture" specular="0.5" shininess="0.5"/>
+    <mesh name="tea_set_visual" file="TEA_SET/model.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_0" file="TEA_SET/model_collision_0.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_1" file="TEA_SET/model_collision_1.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_2" file="TEA_SET/model_collision_2.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_3" file="TEA_SET/model_collision_3.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_4" file="TEA_SET/model_collision_4.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_5" file="TEA_SET/model_collision_5.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_6" file="TEA_SET/model_collision_6.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_7" file="TEA_SET/model_collision_7.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_8" file="TEA_SET/model_collision_8.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_9" file="TEA_SET/model_collision_9.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_10" file="TEA_SET/model_collision_10.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_11" file="TEA_SET/model_collision_11.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_12" file="TEA_SET/model_collision_12.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_13" file="TEA_SET/model_collision_13.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_14" file="TEA_SET/model_collision_14.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_15" file="TEA_SET/model_collision_15.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_16" file="TEA_SET/model_collision_16.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_17" file="TEA_SET/model_collision_17.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_18" file="TEA_SET/model_collision_18.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_19" file="TEA_SET/model_collision_19.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_20" file="TEA_SET/model_collision_20.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_21" file="TEA_SET/model_collision_21.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_22" file="TEA_SET/model_collision_22.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_23" file="TEA_SET/model_collision_23.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_24" file="TEA_SET/model_collision_24.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_25" file="TEA_SET/model_collision_25.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_26" file="TEA_SET/model_collision_26.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_27" file="TEA_SET/model_collision_27.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_28" file="TEA_SET/model_collision_28.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_29" file="TEA_SET/model_collision_29.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_30" file="TEA_SET/model_collision_30.obj" scale="1 1 1"/>
+    <mesh name="tea_set_collision_31" file="TEA_SET/model_collision_31.obj" scale="1 1 1"/>
+    </asset>
+
+  <worldbody>
+    <body name="tea_set" pos="0.65 -0.3 0.002">
+      <freejoint name="tea_set_root"/>
+      <inertial pos="0 0 0.048" mass="0.35" diaginertia="0.001 0.0023 0.0027"/>
+      <geom type="mesh" mesh="tea_set_visual" material="tea_set_material" contype="0" conaffinity="0" group="2"/>
+  <geom type="mesh" mesh="tea_set_collision_0" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_1" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_2" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_3" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_4" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_5" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_6" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_7" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_8" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_9" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_10" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_11" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_12" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_13" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_14" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_15" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_16" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_17" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_18" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_19" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_20" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_21" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_22" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_23" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_24" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_25" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_26" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_27" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_28" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_29" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_30" density="0" group="3"/>
+      <geom type="mesh" mesh="tea_set_collision_31" density="0" group="3"/>
+    </body>
+    <body name="base_link" pos="0 0 0.5" euler="0 1.57 3.14">
+      <inertial pos="4.1922e-08 0.00032988 0.0273046" quat="-0.00127501 0.707104 -0.00333362 0.7071" mass="0.222379" diaginertia="0.000411992 0.000330305 0.000327058"/>
+      <geom type="mesh" rgba="1 1 1 1" mesh="base_link"/>
+
+      <geom name="X_base" type="cylinder" size="0.005" fromto="0 0 0 0.1 0 0" rgba="1 0 0 1" contype="0" conaffinity="0"/>
+      <geom name="Y_base" type="cylinder" size="0.005" fromto="0 0 0 0 0.1 0" rgba="0 1 0 1" contype="0" conaffinity="0"/>
+      <geom name="Z_base" type="cylinder" size="0.005" fromto="0 0 0 0 0 0.1" rgba="0 0 1 1" contype="0" conaffinity="0"/>
+
+      <camera name="eye_to_hand_high" pos="0.5688063 0.337853720 0.009936" mode="fixed" quat="0.255195 0.662746 0.661491 0.240981" fovy="40"/>
+      <geom type="box" size="0.025 0.025 0.025" pos="0.5688063 0.337853720 0.009936" rgba="0.2 0.2 0.2 1" contype="0" conaffinity="0"/>
+
+      <camera name="eye_to_hand_low" pos="0.09631998 0.75268704 -0.02095908" mode="fixed" quat="-0.038979 0.720587 0.650421 0.237039" fovy="40"/>
+      <geom type="box" size="0.025 0.025 0.025" pos="0.09631998 0.75268704 -0.02095908" rgba="0.2 0.2 0.2 1" contype="0" conaffinity="0"/>
+
+      <body name="link1" pos="0 0 0.1395">
+        <inertial pos="-1.79991e-06 0.014801 -0.0183752" quat="0.390348 0.5897 -0.588941 0.391192" mass="0.205422" diaginertia="0.000369094 0.00031001 0.000294187"/>
+        <joint name="joint1" pos="0 0 0" axis="0 0 1" range="-3.14 3.14"/>
+        <geom type="mesh" rgba="0.752941 0.752941 0.752941 1" mesh="link1"/>
+        <body name="link2" pos="0 0.1155 0" quat="0.707105 -0.707108 0 0">
+          <inertial pos="-2.78413e-06 -0.218891 -0.00859935" quat="0.490048 0.510007 -0.510464 0.489053" mass="0.92518" diaginertia="0.0011922 0.00106873 0.000957042"/>
+          <joint name="joint2" pos="0 0 0" axis="0 0 1" range="-3.14 3.14"/>
+          <geom type="mesh" rgba="0.752941 0.752941 0.752941 1" mesh="link2"/>
+          <body name="link3" pos="0 -0.35 -0.1155" quat="-3.67321e-06 1 0 0">
+            <inertial pos="-1.71618e-06 0.010675 -0.00702712" quat="0.704681 -0.0558182 0.0503925 0.705528" mass="0.449702" diaginertia="0.000469455 0.000397293 0.000382014"/>
+            <joint name="joint3" pos="0 0 0" axis="0 0 1" range="-3.14 3.14"/>
+            <geom type="mesh" rgba="0.752941 0.752941 0.752941 1" mesh="link3"/>
+            <body name="link4" pos="0 0.1845 0" quat="0.707105 -0.707108 0 0">
+              <inertial pos="4.42989e-06 0.0101043 -0.0281514" quat="0.706144 -0.0449905 0.0466995 0.705092" mass="0.61237" diaginertia="0.000719641 0.000651993 0.000588534"/>
+              <joint name="joint4" pos="0 0 0" axis="0 0 1" range="-3.14 3.14"/>
+              <geom type="mesh" rgba="0.752941 0.752941 0.752941 1" mesh="link4"/>
+              <body name="link5" pos="0 0.1155 0" quat="0.707105 -0.707108 0 0">
+                <inertial pos="1.68063e-06 -0.0115959 -0.00688222" quat="0.704932 0.0528231 -0.0473317 0.70572" mass="0.459225" diaginertia="0.000480753 0.000403337 0.000388171"/>
+                <joint name="joint5" pos="0 0 0" axis="0 0 1" range="-3.14 3.14"/>
+                <geom type="mesh" rgba="0.752941 0.752941 0.752941 1" mesh="link5"/>
+                <body name="link6" pos="0 -0.2657 0" quat="0.707105 0.707108 0 0">
+                  <site name="end" pos="0.0 0.0 0.05" type="sphere" size="0.01"/>
+                  <inertial pos="-0.0001828 -0.0030118 -0.077648" euler="0 0 0" mass="0.5347" diaginertia="0.000824503 0.000652707 0.00056912"/>
+                  <joint name="joint6" pos="0 0 0" axis="0 0 1" range="-3.14 3.14"/>
+                  <geom type="mesh" rgba="0.75294 0.75294 0.75294 1" mesh="link6"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>
