@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 .venv/
+.venv_invalid_*/
 venv/
 
 # IDE and local runtime files

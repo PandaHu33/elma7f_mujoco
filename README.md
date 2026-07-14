@@ -40,6 +40,8 @@
 - 可用的桌面图形环境和 OpenGL 驱动。
 - 第一次安装依赖时需要访问 Python 包源。
 
+目标电脑只需要预先安装 Python，不需要单独下载或安装 MuJoCo。启动脚本会通过 `pip` 把 MuJoCo Python 包及其运行依赖安装到项目自己的 `.venv`。
+
 ## 4. 推荐：双击启动
 
 在资源管理器中双击：
@@ -50,13 +52,30 @@ run_visual_servo.bat
 
 启动脚本会直接调用 `.venv\Scripts\python.exe`，不需要执行 `Activate.ps1`，因此不受 PowerShell 脚本执行策略限制。
 
+启动脚本每次都会实际检查 `mujoco`、`cv2`、`glfw`、`numpy` 和 `matplotlib` 是否能够导入，而不是只判断 `.venv` 文件夹是否存在。如果缺少任何依赖，脚本会自动安装。
+
 如果项目中还没有 `.venv`，脚本会自动：
 
 1. 创建项目虚拟环境；
 2. 安装 `install\requirements.txt`；
 3. 启动 `visual_servo.py`。
 
+如果 `.venv` 是从另一台电脑复制来的且已经失效，启动脚本会将其重命名为 `.venv_invalid_随机编号`，再在当前电脑重建环境。虚拟环境包含本机 Python 的绝对路径，因此不应该在电脑之间复制。
+
 启动失败时，批处理窗口会保留错误信息并等待按键，不会立即消失。
+
+### 在一台全新的 Windows 电脑上部署
+
+1. 从 [Python Windows 下载页](https://www.python.org/downloads/windows/) 安装 64 位 Python 3.12；安装时建议启用 `Add python.exe to PATH`。
+2. 从 GitHub 克隆或下载项目源码。不要从其他电脑复制 `.venv`。
+3. 双击 `run_visual_servo.bat`。
+4. 第一次启动会下载约一百多 MB 的 Python 依赖，需要等待数分钟；终端出现 `[Ready] Python ... MuJoCo ...` 后会自动打开仿真。
+
+只检查环境而不打开图形窗口，可以在 CMD 或 PowerShell 中运行：
+
+```powershell
+.\run_visual_servo.bat --check
+```
 
 ## 5. 终端启动
 
@@ -182,6 +201,23 @@ dq = gain · (JᵀJ + damping·I)⁻¹ Jᵀe
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r install\requirements.txt
+```
+
+### ModuleNotFoundError: No module named 'mujoco'
+
+这通常表示 `.venv` 文件夹已经存在，但里面没有完成依赖安装，或者该虚拟环境来自另一台电脑。最新版 `run_visual_servo.bat` 会自动检测并安装缺少的包。
+
+先更新到最新代码，然后运行环境检查：
+
+```powershell
+.\run_visual_servo.bat --check
+```
+
+正常结果应包含：
+
+```text
+[Ready] Python 3.12.x, MuJoCo 3.x.x, OpenCV 4.x.x
+[Check] The Windows runtime environment is ready.
 ```
 
 ## 10. 当前限制
