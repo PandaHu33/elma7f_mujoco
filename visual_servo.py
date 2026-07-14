@@ -7,24 +7,52 @@ import cv2
 import glfw
 import numpy as np
 import matplotlib.pyplot as plt
-from scipy.spatial.transform import Rotation as R
 
 class VisualServoController:
     def __init__(self, model, data):
         self.m = model
         self.d = data
-        
-        # 视觉伺服参数 (根据 C++ 代码调优)
-        self.lambda_img = 4.0       # 图像层增益 (C++ 为 0.6)
-        self.damping_img = 1e-3     # 图像雅可比阻尼
-        self.lambda_joint = 0.01    # 运动学雅可比阻尼 (C++ 为 0.01)
-        self.max_joint_speed = 4.0  # rad/s 限幅
-        
-        # ArUco 配置 (对应 C++ DICT_4X4_50)
-        self.aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
-        self.aruco_params = cv2.aruco.DetectorParameters()
-        self.aruco_params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
-        self.detector = cv2.aruco.ArucoDetector(self.aruco_dict, self.aruco_params)
+
+        # 点击式双目视觉伺服参数。像素雅可比直接由 MuJoCo 几何雅可比
+        # 和相机投影模型计算，因此基础演示不依赖外部跟踪器或 ArUco。
+        self.gain = 0.8
+        self.damping = 1.0
+        self.max_joint_speed = 0.6
+        self.camera_names = ["eye_to_hand_high", "eye_to_hand_low"]
+        self.joint_dof_indices = [
+            model.jnt_dofadr[
+                mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"joint{i}")
+            ]
+            for i in range(1, 7)
+        ]
+        self.target_pixels = {name: None for name in self.camera_names}
+        self.enabled = False
+        self.converged = False
+        self.last_error_by_camera = {}
+        self.last_error_px = None
+
+    def set_target_pixel(self, camera_name, pixel):
+        self.target_pixels[camera_name] = np.asarray(pixel, dtype=float)
+        self.enabled = False
+        self.converged = False
+
+    def clear_targets(self):
+        self.target_pixels = {name: None for name in self.camera_names}
+        self.enabled = False
+        self.converged = False
+        self.last_error_by_camera = {}
+        self.last_error_px = None
+
+    def targets_ready(self):
+        return all(self.target_pixels[name] is not None for name in self.camera_names)
+
+    def toggle(self):
+        if not self.targets_ready():
+            return False
+        self.enabled = not self.enabled
+        if self.enabled:
+            self.converged = False
+        return True
 
     def get_camera_intrinsics(self, fovy, width, height):
         """根据 XML 中的 fovy 计算内参矩阵 K"""
@@ -35,153 +63,104 @@ class VisualServoController:
             [0, 0, 1]
         ])
 
-    def compute_interaction_matrix(self, u_norm, v_norm, Zc):
-        """计算图像雅可比矩阵 L (对应 C++ computeInteractionTwist)"""
-        L = np.array([
-            [-1/Zc,    0,  u_norm/Zc, u_norm*v_norm, -(1+u_norm**2),  v_norm],
-            [    0, -1/Zc,  v_norm/Zc,  (1+v_norm**2), -u_norm*v_norm, -u_norm]
-        ])
-        return L
-
-    def get_adjoint_matrix(self, cam_name):
-        """计算从相机系到世界系的伴随变换矩阵"""
-        cam_id = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_CAMERA, cam_name)
-        R_cam_mj = self.d.cam_xmat[cam_id].reshape(3, 3)
-        t_cam = self.d.cam_xpos[cam_id]
-        
-        # 把 MuJoCo 坐标系 (Y上, Z后) 转为 OpenCV 坐标系 (Y下, Z前)
-        R_mj2cv = np.array([[1, 0, 0], [0, -1, 0], [0, 0, -1]])
-        R_cam_cv = R_cam_mj @ R_mj2cv
-
-        # 构造反对称矩阵
-        skew_t = np.array([
-            [0, -t_cam[2], t_cam[1]],
-            [t_cam[2], 0, -t_cam[0]],
-            [-t_cam[1], t_cam[0], 0]
-        ])
-        
-        Ad = np.zeros((6, 6))
-        Ad[:3, :3] = R_cam_cv
-        Ad[:3, 3:] = skew_t @ R_cam_cv
-        Ad[3:, 3:] = R_cam_cv
-        return Ad
-
     def solve_servo(self, frames):
-        """双相机融合控制逻辑"""
-        L_stacked = []
-        e_stacked = []
+        """根据两台相机中点击的目标像素计算关节速度。"""
+        jacobians = []
+        errors = []
+        self.last_error_by_camera = {}
 
-        # 获取 link6 下定义的 site "end" 的位置作为末端 (EE)
         ee_site_id = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_SITE, "end")
         p_ee_world = self.d.site_xpos[ee_site_id]
-
-        # 遍历两个全局相机 (对应 C++ 中的 high 和 low)
-        target_cams = ["eye_to_hand_high", "eye_to_hand_low"]
-        
-        for cam_name in target_cams:
-            frame = frames[cam_name]
-            cam_id = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_CAMERA, cam_name)
-            fovy = self.m.cam_fovy[cam_id]
-            K = self.get_camera_intrinsics(fovy, frame.shape[1], frame.shape[0])
-            
-            # 检测 ArUco 
-            corners, ids, _ = self.detector.detectMarkers(frame)
-            
-            if ids is not None and len(ids) > 0:
-                # ==================== 新增可视化代码 ====================
-                # 1. 绘制 ArUco 码的绿色边框和 ID
-                cv2.aruco.drawDetectedMarkers(frame, corners, ids)
-                
-                # 2. 计算目标点（ArUco 中心像素坐标）
-                target_uv_px = np.mean(corners[0][0], axis=0)
-                
-                # 3. 在中心画一个红色的十字准星
-                center_pt = (int(target_uv_px[0]), int(target_uv_px[1]))
-                cv2.drawMarker(frame, center_pt, (0, 0, 255), cv2.MARKER_CROSS, 20, 2)
-                cv2.putText(frame, "Target", (center_pt[0] + 10, center_pt[1] - 10), 
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
-                # ========================================================
-
-                # 归一化相机坐标系下的目标点
-                u_target = (target_uv_px[0] - K[0, 2]) / K[0, 0]
-                v_target = (target_uv_px[1] - K[1, 2]) / K[1, 1]
-
-                # 计算末端在 OpenCV 相机系下的坐标
-                cam_id = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_CAMERA, cam_name)
-                R_cam_mj = self.d.cam_xmat[cam_id].reshape(3, 3)#相机旋转矩阵
-                R_mj2cv = np.array([[1, 0, 0], [0, -1, 0], [0, 0, -1]])
-                R_cam_cv = R_cam_mj @ R_mj2cv  # 得到世界到CV相机的旋转，mujoco和opencv Y和Z轴分别是相反的
-                t_cam = self.d.cam_xpos[cam_id]#获取相机的世界位置
-
-                p_ee_cam = R_cam_cv.T @ (p_ee_world - t_cam) # 相机坐标系下的末端位姿 3*1
-                
-                Zc = p_ee_cam[2]
-
-                if Zc > 0.01: # 确保在相机前方
-                    u_ee = p_ee_cam[0] / Zc
-                    v_ee = p_ee_cam[1] / Zc
-
-                    print(f"[{cam_name}] 发现目标!Zc={Zc:.2f}")
-
-                    # ==================== 新增：蓝色星星标记末端(EE) ====================
-                    # 将归一化坐标还原为像素坐标
-                    u_star = int(K[0, 0] * u_ee + K[0, 2])
-                    v_star = int(K[1, 1] * v_ee + K[1, 2])
-                    
-                    # 在画面上画一个蓝色的星星 (OpenCV 中 BGR 的 Blue 是 (255, 0, 0))
-                    cv2.drawMarker(frame, (u_star, v_star), (255, 0, 0), cv2.MARKER_STAR, 18, 2)
-                    cv2.putText(frame, "EE", (u_star + 10, v_star - 10), 
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 0, 0), 2)
-                    # ===================================================================
-
-                    # 计算图像雅可比并转到世界系
-                    L_c = self.compute_interaction_matrix(u_ee, v_ee, Zc)
-                    Ad = self.get_adjoint_matrix(cam_name)
-                    # V_world = Ad * V_cam -> L_world = L_cam * Ad_inv
-                    L_w = L_c @ np.linalg.inv(Ad) #世界坐标系下的雅可比矩阵等效表达式
-                    
-                    L_stacked.append(L_w)
-                    # 误差 = 期望 - 当前
-                    e_stacked.append(np.array([u_target - u_ee, v_target - v_ee]))
-
-        if len(L_stacked) == 0:
-            return np.zeros(6)
-
-        # 堆叠所有相机的约束
-        L_all = np.vstack(L_stacked)
-        e_all = np.concatenate(e_stacked)
-        
-        # 1. 计算世界系下的末端期望速度 V_cartesian
-        # 使用阻尼伪逆求解 V = -lambda * (L+ * e)
-        V_cart = -self.lambda_img * np.linalg.pinv(L_all, rcond=self.damping_img) @ e_all
-
-        # 2. 逆运动学求解关节速度 dq
-        # 获取 site "end" 的几何雅可比 (6 x nv)
         jac_p = np.zeros((3, self.m.nv))
         jac_r = np.zeros((3, self.m.nv))
         mujoco.mj_jacSite(self.m, self.d, jac_p, jac_r, ee_site_id)
-        J_full = np.vstack([jac_p, jac_r])
 
-        #只取前6列
-        J=J_full[:,:6]
-        
-        # dq = J_inv * V_cart
-        dq = np.linalg.pinv(J, rcond=self.lambda_joint) @ V_cart
-        
-        # 限幅处理
-        dq = np.clip(dq, -self.max_joint_speed, self.max_joint_speed)
-        return dq
+        for cam_name in self.camera_names:
+            frame = frames[cam_name]
+            target_uv_px = self.target_pixels[cam_name]
+            cam_id = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_CAMERA, cam_name)
+            fovy = self.m.cam_fovy[cam_id]
+            K = self.get_camera_intrinsics(fovy, frame.shape[1], frame.shape[0])
+
+            if target_uv_px is not None:
+                center_pt = (int(target_uv_px[0]), int(target_uv_px[1]))
+                cv2.drawMarker(frame, center_pt, (0, 0, 255), cv2.MARKER_CROSS, 20, 2)
+                cv2.putText(frame, "TARGET", (center_pt[0] + 10, center_pt[1] - 10),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
+
+            R_cam_mj = self.d.cam_xmat[cam_id].reshape(3, 3)
+            R_mj2cv = np.diag([1.0, -1.0, -1.0])
+            R_cam_cv = R_cam_mj @ R_mj2cv
+            p_ee_cam = R_cam_cv.T @ (p_ee_world - self.d.cam_xpos[cam_id])
+            Xc, Yc, Zc = p_ee_cam
+            if Zc <= 0.01:
+                continue
+
+            fx, fy = K[0, 0], K[1, 1]
+            ee_uv_px = np.array([
+                fx * Xc / Zc + K[0, 2],
+                fy * Yc / Zc + K[1, 2],
+            ])
+            ee_pt = (int(ee_uv_px[0]), int(ee_uv_px[1]))
+            cv2.drawMarker(frame, ee_pt, (255, 0, 0), cv2.MARKER_STAR, 18, 2)
+            cv2.putText(frame, "EE", (ee_pt[0] + 10, ee_pt[1] - 10),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 0, 0), 2)
+
+            if target_uv_px is None:
+                continue
+
+            projection_jacobian = np.array([
+                [fx / Zc, 0.0, -fx * Xc / (Zc * Zc)],
+                [0.0, fy / Zc, -fy * Yc / (Zc * Zc)],
+            ])
+            camera_position_jacobian = R_cam_cv.T @ jac_p[:, self.joint_dof_indices]
+            jacobians.append(projection_jacobian @ camera_position_jacobian)
+            pixel_error = target_uv_px - ee_uv_px
+            errors.append(pixel_error)
+            self.last_error_by_camera[cam_name] = float(np.linalg.norm(pixel_error))
+
+        self.last_error_px = float(np.linalg.norm(np.concatenate(errors))) if errors else None
+        if self.enabled and self.last_error_px is not None and self.last_error_px < 5.0:
+            self.enabled = False
+            self.converged = True
+            print(f"[Converged] Combined pixel error: {self.last_error_px:.2f} px")
+            return np.zeros(6)
+        if not self.enabled or len(jacobians) != len(self.camera_names):
+            return np.zeros(6)
+
+        J_all = np.vstack(jacobians)
+        error_all = np.concatenate(errors)
+        normal_matrix = J_all.T @ J_all + self.damping * np.eye(6)
+        dq = self.gain * np.linalg.solve(normal_matrix, J_all.T @ error_all)
+        return np.clip(dq, -self.max_joint_speed, self.max_joint_speed)
 
 class MujocoSim:
+    WINDOW_NAME = "High & Low Camera Servo"
+
     def __init__(self, xml_path):
         self.m = mujoco.MjModel.from_xml_path(str(xml_path)) #model
         self.d = mujoco.MjData(self.m)
+        self.initial_q = np.array(
+            [0.0, 0.2 * np.pi, 0.3 * np.pi, 0.0, -0.35 * np.pi, 0.0],
+            dtype=float,
+        )
+        joint_qpos_indices = [
+            self.m.jnt_qposadr[
+                mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_JOINT, f"joint{i}")
+            ]
+            for i in range(1, 7)
+        ]
+        self.d.qpos[joint_qpos_indices] = self.initial_q
+        self.d.ctrl[:6] = self.initial_q
+        mujoco.mj_forward(self.m, self.d)
         
         # self.cam_width, self.cam_height = 640, 480
         self.cam_width, self.cam_height = 1280, 720
 
         # self.camera_names = ["eye_in_hand", "eye_to_hand_high", "eye_to_hand_low"]
         self.camera_names = ["eye_to_hand_high", "eye_to_hand_low"]
+        self.display_camera_width = 640
+        self.display_height = 360
 
         self.ee_trajectory = []  # 用于记录末端轨迹
 
@@ -211,6 +190,60 @@ class MujocoSim:
         rgb = np.zeros((self.cam_height, self.cam_width, 3), dtype=np.uint8)
         mujoco.mjr_readPixels(rgb, None, viewport, self.ctx)
         return cv2.cvtColor(np.flipud(rgb), cv2.COLOR_RGB2BGR)
+
+    def _on_mouse(self, event, x, y, _flags, _param):
+        if event != cv2.EVENT_LBUTTONDOWN:
+            return
+        camera_index = min(x // self.display_camera_width, len(self.camera_names) - 1)
+        camera_name = self.camera_names[camera_index]
+        local_x = x - camera_index * self.display_camera_width
+        if not (0 <= local_x < self.display_camera_width and 0 <= y < self.display_height):
+            return
+
+        pixel = np.array([
+            local_x * self.cam_width / self.display_camera_width,
+            y * self.cam_height / self.display_height,
+        ])
+        self.controller.set_target_pixel(camera_name, pixel)
+        print(f"[Target] {camera_name}: ({pixel[0]:.1f}, {pixel[1]:.1f}) px")
+        if self.controller.targets_ready():
+            print("[Ready] Both targets selected. Press SPACE to start visual servoing.")
+
+    def _compose_display(self, frames):
+        display_frames = [
+            cv2.resize(frames[name], (self.display_camera_width, self.display_height))
+            for name in self.camera_names
+        ]
+        combined = np.hstack(display_frames)
+
+        if self.controller.converged:
+            status = "CONVERGED (< 5 px) | R: select a new target | Q: quit"
+            status_color = (80, 230, 80)
+        elif self.controller.enabled:
+            status = "RUNNING - SPACE: pause | R: reselect | Q: quit"
+            status_color = (80, 230, 80)
+        elif self.controller.targets_ready():
+            status = "READY - press SPACE to start | R: reselect | Q: quit"
+            status_color = (0, 220, 255)
+        else:
+            status = "CLICK the SAME target feature in LEFT and RIGHT views | Q: quit"
+            status_color = (0, 220, 255)
+
+        cv2.rectangle(combined, (0, 0), (combined.shape[1], 34), (15, 15, 15), -1)
+        cv2.putText(combined, status, (12, 24), cv2.FONT_HERSHEY_SIMPLEX,
+                    0.62, status_color, 2, cv2.LINE_AA)
+        cv2.putText(combined, "HIGH CAMERA", (12, 60), cv2.FONT_HERSHEY_SIMPLEX,
+                    0.55, (255, 255, 255), 1, cv2.LINE_AA)
+        cv2.putText(combined, "LOW CAMERA", (self.display_camera_width + 12, 60),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
+
+        if self.controller.last_error_px is not None:
+            error_text = f"combined pixel error: {self.controller.last_error_px:.1f} px"
+            cv2.rectangle(combined, (0, self.display_height - 31),
+                          (360, self.display_height), (15, 15, 15), -1)
+            cv2.putText(combined, error_text, (12, self.display_height - 9),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.58, (255, 255, 255), 1, cv2.LINE_AA)
+        return combined
     
     def plot_trajectory(self):
         """画出记录下来的机械臂末端3D轨迹"""
@@ -239,9 +272,13 @@ class MujocoSim:
         plt.show()
 
     def run(self):
-        # 将关节重置到 home 位置
-        # mujoco.mj_resetDataKeyframe(self.m, self.d, 0)
-        
+        cv2.namedWindow(self.WINDOW_NAME, cv2.WINDOW_AUTOSIZE)
+        cv2.setMouseCallback(self.WINDOW_NAME, self._on_mouse)
+        print("\nVisual-servo controls:")
+        print("  1. Click the same physical feature in the LEFT and RIGHT camera views.")
+        print("  2. Press SPACE to start or pause servoing.")
+        print("  3. Press R to clear targets, or Q to quit.\n")
+
         with mujoco.viewer.launch_passive(self.m, self.d) as viewer:
             while viewer.is_running():
                 step_start = time.time()
@@ -259,20 +296,23 @@ class MujocoSim:
                 # 4. 仿真步进
                 mujoco.mj_step(self.m, self.d)
 
-                # ===================== 【新增：记录轨迹】 =====================
-                # 取出末端在世界系下的绝对坐标
-                ee_site_id = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_SITE, "end")
-                # ！！！注意一定要用 np.copy ！！！
-                # 因为 self.d.site_xpos 里的值是实时变的，如果不 copy，列表里的所有点都会变成最后一帧的位置
-                current_ee_pos = np.copy(self.d.site_xpos[ee_site_id])
-                self.ee_trajectory.append(current_ee_pos)
-                # ============================================================
+                if self.controller.enabled:
+                    ee_site_id = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_SITE, "end")
+                    self.ee_trajectory.append(np.copy(self.d.site_xpos[ee_site_id]))
 
                 # 5. 可视化
-                combined_img = np.hstack([frames["eye_to_hand_high"], frames["eye_to_hand_low"]])
-                cv2.imshow("High & Low Camera Servo", cv2.resize(combined_img, (1000, 375)))
-                
-                if cv2.waitKey(1) & 0xFF == ord('q'): break
+                cv2.imshow(self.WINDOW_NAME, self._compose_display(frames))
+                key = cv2.waitKey(1) & 0xFF
+                if key == ord('q'):
+                    break
+                if key == ord('r'):
+                    self.controller.clear_targets()
+                    print("[Reset] Targets cleared. Click both camera views again.")
+                elif key == ord(' '):
+                    if self.controller.toggle():
+                        print("[Control] RUNNING" if self.controller.enabled else "[Control] PAUSED")
+                    else:
+                        print("[Control] Select a target in both camera views first.")
 
                 viewer.sync()
 

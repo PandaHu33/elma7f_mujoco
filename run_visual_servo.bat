@@ -15,7 +15,8 @@ if not exist "%VENV_PYTHON%" (
 )
 
 echo [Run] Starting ELMA-7F visual servo simulation...
-echo [Run] Focus the High ^& Low Camera Servo window and press Q to stop.
+echo [Run] Click the same target feature in both camera views, then press SPACE.
+echo [Run] SPACE: start/pause, R: reselect targets, Q: quit.
 "%VENV_PYTHON%" "%~dp0visual_servo.py"
 if errorlevel 1 goto :error
 

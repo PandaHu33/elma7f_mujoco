@@ -2,9 +2,9 @@
 
 ## 1. 项目概述
 
-本工作空间用于在 MuJoCo 中验证 ELMA-7F 六关节机械臂的预抓取运动与双目视觉伺服。当前场景包含机械臂、茶具目标、两台固定相机、地面和位置执行器；代码覆盖了模型渲染、手动位姿搜索、关节空间轨迹规划、基于 ArUco 的标定视觉伺服，以及基于交互式跟踪器的无标定图像—关节雅可比视觉伺服。
+本工作空间用于在 MuJoCo 中验证 ELMA-7F 六关节机械臂的预抓取运动与双目视觉伺服。当前场景包含机械臂、茶具目标、两台固定相机、地面和位置执行器；代码覆盖了模型渲染、手动位姿搜索、关节空间轨迹规划、点击选点式标定视觉伺服，以及基于交互式跟踪器的无标定图像—关节雅可比视觉伺服。
 
-visual_servo.py文件是双相机视觉伺服代码，用于识别贴有Aruco码的方块，Aruco码图片放在aruco_images中，可以构建Aruco码方块来测试，当前仿真中是一套茶具。
+`visual_servo.py` 是可独立运行的双相机视觉伺服演示。在左右画面中点击同一个茶具特征并按空格后，控制器根据 MuJoCo 末端几何雅可比和两台相机的像素投影雅可比，驱动末端投影趋近所选目标。
 
 建议将机械臂初始位姿设定为大臂平行地面，小臂竖直向下开始视觉伺服。
 
@@ -40,7 +40,7 @@ MuJoCo 位置 IK 求取目标上方 0.10 m 的预抓取位姿
 ├── trajectory_planner.py        # 独立关节空间五次轨迹规划与执行测试
 ├── find_pregrasp_pose.py        # 手动调整关节并读取末端位姿
 ├── visual_servo_Jacobian.py     # 预抓取 + 无标定在线雅可比视觉伺服主实验
-├── visual_servo.py              # 基于 ArUco 和解析交互矩阵的早期双目 IBVS
+├── visual_servo.py              # 点击选点式双目 IBVS，可独立运行
 ├── visual_servo_track.py        # 基于 SAM/特征跟踪/LoFTR 的跟踪式 IBVS
 ├── main.py                      # MuJoCo 多相机渲染检查工具
 ├── euler_simulation.py          # 坐标变换实验草稿；当前有效代码生成 ArUco 图像
@@ -139,7 +139,7 @@ python find_pregrasp_pose.py --step 0.005 --q 0 0.6283 0.9425 0 -1.0996 0
 | 文件 | 作用与当前状态 |
 | --- | --- |
 | `main.py` | 同步显示 MuJoCo 查看器和多相机离屏图像；适合检查渲染，但 `eye_in_hand` 当前未定义。 |
-| `visual_servo.py` | 检测 `DICT_4X4_50` ArUco 中心，解析计算图像交互矩阵和 MuJoCo 末端几何雅可比，再融合两台相机控制。只取检测到的第一个标记，未按 ID 筛选。 |
+| `visual_servo.py` | 在左右画面中点击同一个目标特征，按空格启动控制；利用相机投影雅可比和 MuJoCo 末端几何雅可比融合两台相机的像素误差。 |
 | `visual_servo_track.py` | 用交互式目标跟踪替代 ArUco，并通过 LoFTR 在双目间匹配初始化点；依赖三个外部模块和模型权重。 |
 | `euler_simulation.py` | 大部分内容是已注释的相机旋转/坐标变换实验；当前执行会在当前目录生成 ID 6、50×50 像素的 ArUco PNG。 |
 | `redundancy.xml` | 早期备用场景，执行器段已注释，不是当前主场景。 |
@@ -150,7 +150,7 @@ python find_pregrasp_pose.py --step 0.005 --q 0 0.6283 0.9425 0 -1.0996 0
 
 依赖已安装时，直接双击项目根目录下的 `run_visual_servo.bat` 即可启动基础双目视觉伺服，不需要在 PowerShell 中激活虚拟环境。若 `.venv` 不存在，脚本会自动创建虚拟环境并安装 `install/requirements.txt`。
 
-退出时先点击 `High & Low Camera Servo` 相机窗口，然后按 `q`。
+启动后，在左右相机画面中分别点击同一个茶具特征（例如同一个绿色壶钮），红色十字表示目标像素，蓝色星号表示机械臂末端投影。两侧都选择完成后按空格启动或暂停控制；按 `r` 清除目标并重新选择，按 `q` 退出。窗口底部会显示双相机组合像素误差，正常情况下应随控制逐渐下降。
 
 建议在 Windows PowerShell 中创建独立虚拟环境：
 
@@ -178,7 +178,7 @@ python find_pregrasp_pose.py
 # 2. 使用已知预抓取关节角验证轨迹执行
 python trajectory_planner.py --q-pregrasp -0.30192 -0.089371 0.88795 -0.37043 -0.54761 0
 
-# 3. 检查基础双目 ArUco 视觉伺服
+# 3. 检查点击选点式双目视觉伺服
 python visual_servo.py
 
 # 4. 外部跟踪环境配置完成后运行无标定主实验
